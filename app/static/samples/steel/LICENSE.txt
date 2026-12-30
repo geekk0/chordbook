@@ -1,0 +1,13 @@
+Acoustic guitar (steel) notes, E2-G5, one mp3 per semitone (file name = MIDI note number).
+
+Source: the "acoustic_guitar_steel" instrument of the FluidR3_GM soundfont, as distributed by
+https://github.com/gleitz/midi-js-soundfonts (file FluidR3_GM/acoustic_guitar_steel-mp3.js).
+License: Creative Commons Attribution 3.0 (CC BY 3.0), as stated by that repository
+("FluidR3_GM ... Creative Commons Attribution 3.0 license", attribution required).
+https://creativecommons.org/licenses/by/3.0/
+
+Changes: the notes E2-G5 were split into separate files; the audio was not otherwise altered
+(the app only normalises the playback level).
+
+Credit: FluidR3_GM soundfont and its authors. Check the soundfont's own documentation for the
+exact credit line if you publish this project.

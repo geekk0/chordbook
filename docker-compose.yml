@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chordbook
+      POSTGRES_PASSWORD: chordbook
+      POSTGRES_DB: chordbook
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U chordbook"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Throwaway DB for pytest. Starts only with `--profile test`, data lives in RAM.
+  db_test:
+    profiles: [test]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chordbook
+      POSTGRES_PASSWORD: chordbook
+      POSTGRES_DB: chordbook_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U chordbook -d chordbook_test"]
+      interval: 2s
+      retries: 15
+
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://chordbook:chordbook@db:5432/chordbook
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db_data:

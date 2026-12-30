@@ -1,0 +1,52 @@
+# Production stack: Caddy (HTTPS) -> backend -> Postgres. Only Caddy publishes ports.
+#   docker compose -f compose.prod.yml --env-file .env.prod up -d --build
+# See deploy/README.md for the full runbook.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chordbook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: chordbook
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U chordbook"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+asyncpg://chordbook:${POSTGRES_PASSWORD}@db:5432/chordbook
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env.prod}
+      API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env.prod}
+      # Only Caddy can reach the backend (no published port), so trusting its
+      # X-Forwarded-* headers is safe; without it redirects would be built as http://.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env.prod}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # `z` relabels the file for SELinux (Oracle Linux, Fedora); ignored where SELinux is off
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy_data:/data # certificates: losing this volume means re-issuing them
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:
