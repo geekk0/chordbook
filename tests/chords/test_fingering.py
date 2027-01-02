@@ -10,7 +10,8 @@ from app.chords.fingering import (
     chord_fingering,
 )
 from app.chords.notation import parse_chord
-from app.chords.pitch import NOTE_INDEX
+from app.chords.pitch import NOTE_INDEX, SHARPS
+from app.chords.shapes import MOVABLE, OPEN
 from app.chords.voicing import intervals
 
 
@@ -38,6 +39,31 @@ def shape(symbol: str) -> str:
         ("Am7", "x02010"),
         ("Em7", "020000"),
         ("Cmaj7", "x32000"),
+        ("C7", "x32310"),
+        ("B7", "x21202"),
+        ("C#m", "x46654"),
+        ("Cm", "x35543"),
+        ("Gm", "355333"),
+        ("Gm7", "353333"),
+        ("C#7", "x46464"),
+        ("Fm", "133111"),
+        ("Dsus4", "xx0233"),
+        ("Asus", "x02230"),
+        ("Bsus4", "x24452"),
+        ("Cadd9", "x32030"),
+        ("C(add9)", "x32030"),
+        ("Fmaj7", "xx3210"),
+        ("D9", "x5455x"),
+        ("E7#9", "x7678x"),
+        ("Bdim", "x2343x"),
+        ("Bdim7", "x2313x"),
+        ("G#dim7", "xx6767"),
+        ("Bm7b5", "x2323x"),
+        ("F#m7b5", "xx4555"),
+        ("Am7+", "x02110"),
+        ("Hm", "x24432"),
+        ("E#", "133211"),
+        ("D/F#", "200232"),
         ("F#m", "244222"),
         ("Bm", "x24432"),
         ("B", "x24442"),
@@ -59,6 +85,30 @@ def shape(symbol: str) -> str:
 )
 def test_common_chords_get_their_usual_shape(symbol: str, expected: str) -> None:
     assert shape(symbol) == expected
+
+
+_QUALITIES = [line.split()[0].replace("-", "") for line in MOVABLE.strip().splitlines()]
+
+
+@pytest.mark.parametrize(
+    "symbol",
+    OPEN.split()[::2] + [r + q for r in SHARPS for q in dict.fromkeys(_QUALITIES)],
+)
+def test_usual_shapes_are_the_chord_they_are_named_after(symbol: str) -> None:
+    parsed = parse_chord(symbol)
+    assert parsed is not None
+    root, quality, bass = parsed
+    tones = {(NOTE_INDEX[root] + i) % 12 for i in intervals(quality)}
+    bass_pc = NOTE_INDEX[bass or root]
+    fingering = chord_fingering(symbol)
+    assert fingering is not None
+    sounded = [note % 12 for note in fingering.notes]
+    assert sounded[0] == bass_pc
+    assert set(sounded) <= tones | {bass_pc}
+    assert tones - {(NOTE_INDEX[root] + 7) % 12} <= set(sounded)  # only the fifth may be left out
+    assert _fingers(fingering) <= MAX_FINGERS
+    fretted = [f for f in fingering.frets if f]
+    assert not fretted or max(fretted) - min(fretted) <= MAX_SPAN
 
 
 def test_barre_chords_report_their_barre() -> None:

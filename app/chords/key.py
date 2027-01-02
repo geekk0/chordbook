@@ -8,7 +8,7 @@ the tonic (or its relative minor) gets a bonus. Sheets that fit several keys equ
 reported as such - the caller decides.
 """
 
-from app.chords.notation import is_chord_line, parse_chord
+from app.chords.notation import find_chords, parse_chord
 from app.chords.pitch import NOTE_INDEX
 
 # Chord type expected on each scale degree (semitones above the major tonic).
@@ -36,10 +36,8 @@ def chord_type(quality: str) -> str:
 def _chords(lines: list[str]) -> list[tuple[int, str]]:
     result: list[tuple[int, str]] = []
     for line in lines:
-        if not is_chord_line(line):
-            continue
-        for token in line.split():
-            parsed = parse_chord(token)
+        for start, end in find_chords(line):
+            parsed = parse_chord(line[start:end])
             if parsed is not None:
                 result.append((NOTE_INDEX[parsed[0]], chord_type(parsed[1])))
     return result

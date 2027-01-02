@@ -17,16 +17,37 @@ HIGHEST_NOTE = 79  # G5
 
 _ACCIDENTAL = {"": 0, "#": 1, "+": 1, "b": -1, "-": -1}
 _PART_RE = re.compile(r"(sus|add|maj|alt)?([#b+-]?)(\d{1,2})")
+# Other ways to write the same chord, rewritten in this order to the ones understood below.
+_ALIASES = tuple(
+    (re.compile(pattern), replacement)
+    for pattern, replacement in (
+        (r"^-(?=[679])", "m"),  # C-7
+        (r"^(maj|M)$", ""),  # "Cmaj" is plain C major
+        (r"sus(?!\d)", "sus4"),
+        (r"alt(?!\d)", "#5#9"),
+        (r"5-$", "b5"),  # Am7/5-
+        (r"5\+$", "#5"),
+        (r"7\+$", "maj7"),  # C7+ and Am7+ of Russian sheets
+        (r"^(m?)69$", r"\g<1>6add9"),
+        (r"/4", "sus4"),  # E7/4
+        (r"[/(](?=\d)", "add"),  # 6/9, C(9)
+        (r"[/(]", ""),
+        (r"[),]", " "),  # keeps the numbers of 7(b9,13) apart
+    )
+)
 # Degrees (as written in chord names) to semitones above the root.
 _DEGREE = {2: 2, 4: 5, 5: 7, 6: 9, 7: 10, 9: 14, 11: 17, 13: 21}
 
 
 def intervals(quality: str) -> list[int]:
     """Semitones above the root of the chord tones, e.g. "m7" -> [0, 3, 7, 10]."""
+    for pattern, replacement in _ALIASES:
+        quality = pattern.sub(replacement, quality)
     if quality == "5":  # power chord: root and fifth only
         return [0, 7]
     triad = [0, 4, 7]
     major_seventh = False
+    minor_seventh = 10
     rest = quality
     for prefix, third, fifth in (
         ("dim", 3, 6),
@@ -38,7 +59,9 @@ def intervals(quality: str) -> list[int]:
         if rest.startswith(prefix):
             triad = [0, third, fifth]
             rest = rest[len(prefix) :]
-            if prefix == "ø":
+            if prefix in ("dim", "°"):
+                minor_seventh = 9  # a fully diminished seventh: Cdim7 is C Eb Gb A
+            if prefix == "ø" and not rest.startswith("7"):
                 rest = "7" + rest
             break
     else:
@@ -69,7 +92,7 @@ def intervals(quality: str) -> list[int]:
             tones.append(base + shift)
         else:
             # 7, 9, 11, 13: the chord includes the seventh (major after "maj") and the tension.
-            tones.append(11 if major_seventh else 10)
+            tones.append(11 if major_seventh else minor_seventh)
             if degree > 7:
                 tones.append(base + shift)
     if major_seventh and not any(t % 12 in (10, 11) for t in tones[3:]):

@@ -11,6 +11,8 @@ from app.importers.base import FetchText, ImportFailed
 from app.importers.batch import LinkKind, classify_url, normalize_url, parse_bookmarks
 from app.importers.browser_fetch import fetch_text_as_browser
 from app.importers.generic import GenericImporter
+from app.importers.search import search_song
+from app.importers.sites import SiteImporter
 from app.importers.ssrf import FetchError, UnsafeUrlError, fetch_public_text
 from app.importers.text import normalize_sheet_text
 from app.importers.ultimate_guitar import UltimateGuitarImporter
@@ -69,7 +71,8 @@ async def import_by_link(
 ) -> ImportPreview:
     url = str(body.url)
     ug = UltimateGuitarImporter(browser_fetch)
-    importer = ug if ug.can_handle(url) else GenericImporter(plain_fetch)
+    known = SiteImporter(plain_fetch)
+    importer = next((i for i in (ug, known) if i.can_handle(url)), GenericImporter(plain_fetch))
     try:
         song = await importer.import_song(url)
     except UnsafeUrlError as exc:
@@ -84,6 +87,53 @@ async def import_by_link(
         content=song.content,
         source_url=song.source_url,
         tab_type=song.tab_type,
+    )
+
+
+class SearchRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    artist: str = Field(default="", max_length=200)
+    # Ask every site even if Ultimate Guitar has the song.
+    everywhere: bool = False
+
+
+class SearchItem(BaseModel):
+    title: str
+    artist: str
+    url: str
+    site: str
+    votes: int
+    rating: float
+
+
+class SearchResponse(BaseModel):
+    songs: list[SearchItem]
+    failed: list[str]
+    complete: bool
+
+
+@router.post("/search")
+async def search_sites(
+    body: SearchRequest,
+    browser_fetch: Annotated[FetchText, Depends(get_fetcher)],
+    plain_fetch: Annotated[FetchText, Depends(get_plain_fetcher)],
+) -> SearchResponse:
+    """Find a song on the web by title and, optionally, artist. The chosen one is then imported
+    by its link like any other. POST, because a search must not be answered from a cache."""
+    title, artist = body.title.strip(), body.artist.strip()
+    if not title:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "title is empty")
+    found = await search_song(
+        title,
+        artist,
+        browser_fetch=browser_fetch,
+        plain_fetch=plain_fetch,
+        everywhere=body.everywhere,
+    )
+    return SearchResponse(
+        songs=[SearchItem(**vars(song)) for song in found.songs],
+        failed=found.failed,
+        complete=found.complete,
     )
 
 

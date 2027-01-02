@@ -118,6 +118,8 @@ async def fetch_public_text(
                         raise FetchError(f"response larger than {max_bytes} bytes")
                 return body.decode(response.encoding or "utf-8", errors="replace")
         raise FetchError(f"more than {MAX_REDIRECTS} redirects")
+    except httpx.HTTPError as exc:  # cannot connect, timed out, broken connection
+        raise FetchError("the site did not answer") from exc
     finally:
         if owns_client:
             await http.aclose()

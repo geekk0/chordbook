@@ -19,6 +19,7 @@ CONTENT_PATH = ("store", "page", "data", "tab_view", "wiki_tab", "content")
 TITLE_PATH = ("store", "page", "data", "tab", "song_name")
 ARTIST_PATH = ("store", "page", "data", "tab", "artist_name")
 TYPE_PATH = ("store", "page", "data", "tab", "type")
+RESULTS_PATH = ("store", "page", "data", "results")
 
 _MARKUP_RE = re.compile(r"\[/?(?:ch|tab)\]")
 
@@ -60,16 +61,25 @@ def markup_to_text(raw: str) -> str:
     return normalize_sheet_text(_MARKUP_RE.sub("", raw))
 
 
-def parse_page(html: str, source_url: str) -> ImportedSong:
+def _read_store(html: str) -> Any:
     parser = _StoreParser()
     parser.feed(html)
     if parser.data_content is None:
         raise ImportFailed("no js-store block on the page (blocked, or not a UG song page)")
     try:
-        data = json.loads(parser.data_content)
+        return json.loads(parser.data_content)
     except json.JSONDecodeError as exc:
         raise ImportFailed("js-store data is not valid JSON") from exc
 
+
+def parse_search_results(html: str) -> list[dict[str, Any]]:
+    """The raw items of a UG search page: songs of every kind, and some advertising."""
+    results = _dig(_read_store(html), RESULTS_PATH)
+    return [item for item in results if isinstance(item, dict)]
+
+
+def parse_page(html: str, source_url: str) -> ImportedSong:
+    data = _read_store(html)
     content = _dig(data, CONTENT_PATH)
     if not isinstance(content, str) or not content.strip():
         raise ImportFailed("UG page has no sheet text")

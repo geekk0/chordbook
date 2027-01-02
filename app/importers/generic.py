@@ -26,6 +26,7 @@ _TRACKED = _CANDIDATES | _BLOCKS
 _RAW = {"pre", "textarea"}
 _SKIPPED = {"script", "style", "noscript", "template", "svg"}
 _WS_RE = re.compile(r"[ \t\r\n]+")
+_INVISIBLE_RE = re.compile("[\u200b\u2060\ufeff]")  # zero-width; glued to a chord they hide it
 _PRE_STYLE_RE = re.compile(r"white-space\s*:\s*pre", re.IGNORECASE)  # also pre-wrap/pre-line
 
 
@@ -122,6 +123,7 @@ class _Flattener(HTMLParser):
                     self.blocks.append((closed.start, len(self.parts)))
 
     def handle_data(self, data: str) -> None:
+        data = _INVISIBLE_RE.sub("", data)
         if self._in_title:
             if not self.title:
                 self.title = data.strip()
@@ -135,6 +137,13 @@ class _Flattener(HTMLParser):
         if self._at_line_start:
             text = text.lstrip(" ")
         self._emit(text)
+
+
+def page_title(html: str) -> str:
+    flattener = _Flattener()
+    flattener.feed(html)
+    flattener.close()
+    return flattener.title
 
 
 def _score(text: str) -> float:
@@ -195,7 +204,7 @@ _TITLE_NOISE_RE = re.compile(r"\s*\b(?:chords?|tabs?|lyrics|guitar|ukulele)\b.*$
 _SITE_SEPARATOR_RE = re.compile(r"\s+[|–—-]\s+")
 
 
-_RUSSIAN_NOISE_RE = re.compile(r"[,(]?\s*аккорд.*$", re.IGNORECASE)
+_RUSSIAN_NOISE_RE = re.compile(r"[,:(]?\s*аккорд.*$", re.IGNORECASE)
 
 
 def guess_title_and_artist(page_title: str) -> tuple[str, str]:

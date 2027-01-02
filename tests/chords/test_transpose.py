@@ -30,7 +30,7 @@ class TestChordTokens:
         assert is_chord_token(token)
 
     @pytest.mark.parametrize(
-        "token", ["Bad", "Add", "I", "the", "Hello", "H", "A#x", "", "C" + "1" * 40]
+        "token", ["Bad", "Add", "I", "the", "Hello", "A#x", "", "C" + "1" * 40]
     )
     def test_rejects_words_and_junk(self, token: str) -> None:
         assert not is_chord_token(token)

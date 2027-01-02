@@ -1,4 +1,3 @@
-import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -8,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api import imports, playlists, songs
 from app.chords.fingering import chord_fingering
-from app.chords.notation import is_chord_line, parse_chord
+from app.chords.notation import find_chords
 from app.chords.transpose import DEFAULT_SPELLING, Spelling, transpose_text
 from app.chords.voicing import chord_notes
 
@@ -113,14 +112,11 @@ async def transpose(body: TransposeRequest) -> TransposeResponse:
     chord_lines: list[int] = []
     chords: list[ChordToken] = []
     for i, line in enumerate(text.split("\n")):
-        if not is_chord_line(line):
-            continue
-        chord_lines.append(i)
-        for match in re.finditer(r"\S+", line):
-            if parse_chord(match.group()) is not None:
-                chords.append(
-                    ChordToken(line=i, start=match.start(), end=match.end(), name=match.group())
-                )
+        found = find_chords(line)
+        if found:
+            chord_lines.append(i)
+        for start, end in found:
+            chords.append(ChordToken(line=i, start=start, end=end, name=line[start:end]))
     shapes = {name: _shape(name) for name in dict.fromkeys(c.name for c in chords)}
     return TransposeResponse(text=text, chord_lines=chord_lines, chords=chords, shapes=shapes)
 

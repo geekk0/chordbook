@@ -213,6 +213,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .row .artist { color: var(--muted); font-size: 0.9rem; }
 
 .card { background: var(--surface); border-radius: var(--radius); padding: 1rem; display: grid; gap: 0.75rem; margin: 0 1rem; }
+.find { display: grid; gap: 0.75rem; }
+.found { padding: 0; }
+.found .row:hover, .found .row:focus-visible { background: var(--surface-2); }
+.found:empty, .card > p:empty, .actions:empty { display: none; }
+.found .row { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; }
 .center .card { margin: 0; width: min(92vw, 360px); }
 .editor { display: grid; gap: 0.75rem; padding: 0 1rem 2rem; }
 .editor[hidden], .card[hidden] { display: none; }

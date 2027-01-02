@@ -46,6 +46,24 @@ class TestIntervals:
             ("7b9", [0, 1, 4, 7, 10]),
             ("7#9", [0, 3, 4, 7, 10]),
             ("min7", [0, 3, 7, 10]),
+            ("-7", [0, 3, 7, 10]),
+            ("dim7", [0, 3, 6, 9]),
+            ("°7", [0, 3, 6, 9]),
+            ("ø7", [0, 3, 6, 10]),
+            ("maj", [0, 4, 7]),
+            ("M", [0, 4, 7]),
+            ("sus", [0, 5, 7]),
+            ("7sus", [0, 5, 7, 10]),
+            ("6/9", [0, 2, 4, 7, 9]),
+            ("69", [0, 2, 4, 7, 9]),
+            ("(add9)", [0, 2, 4, 7]),
+            ("7(#9)", [0, 3, 4, 7, 10]),
+            ("7(b9,13)", [0, 1, 4, 7, 9, 10]),
+            ("m(maj7)", [0, 3, 7, 11]),
+            ("m7/5-", [0, 3, 6, 10]),
+            ("7+", [0, 4, 7, 11]),
+            ("m7+", [0, 3, 7, 11]),
+            ("7/4", [0, 5, 7, 10]),
         ],
     )
     def test_chord_tones(self, quality: str, expected: list[int]) -> None:
@@ -84,7 +102,7 @@ class TestChordNotes:
         assert pitch_classes("Bm7b5") == {B, D, F, A}
         assert pitch_classes("Bb") == {BB, D, F}
 
-    @pytest.mark.parametrize("token", ["hello", "", "|", "x2", "N.C.", "H"])
+    @pytest.mark.parametrize("token", ["hello", "", "|", "x2", "N.C.", "Hey"])
     def test_non_chords_have_no_notes(self, token: str) -> None:
         assert chord_notes(token) == []
 

@@ -1,10 +1,11 @@
 """Transposition of chord sheets written as chords above lyrics."""
 
 import re
+from collections.abc import Callable
 from typing import Literal
 
 from app.chords.key import likely_major_tonics, tonic_prefers_flats
-from app.chords.notation import is_chord_line, parse_chord
+from app.chords.notation import find_chords, is_chord_line, parse_chord
 from app.chords.pitch import FLATS, NOTE_INDEX, SHARPS
 
 Spelling = Literal["sharps", "flats", "auto"]
@@ -32,8 +33,8 @@ def transpose_chord(chord: str, steps: int, *, flats: bool = False) -> str:
 
 def _uses_flats(lines: list[str]) -> bool:
     for line in lines:
-        for token in line.split():
-            parsed = parse_chord(token)
+        for start, end in find_chords(line):
+            parsed = parse_chord(line[start:end])
             if parsed is None:
                 continue
             root, _, bass = parsed
@@ -42,22 +43,55 @@ def _uses_flats(lines: list[str]) -> bool:
     return False
 
 
-def transpose_line(line: str, steps: int, *, flats: bool = False) -> str:
-    """Transpose a chord line while keeping each chord in its original column.
+def _rewrite_chords(line: str, rename: Callable[[str], str]) -> str:
+    """Rename the chords of a chord line while keeping each one in its original column.
 
     A chord that gets longer (A -> A#) must not shift the chords after it
     relative to the lyric line below, so the line is rebuilt column by column
     and a separating space is inserted only when two chords would touch.
     """
+    chords = find_chords(line)
     out = ""
     for match in re.finditer(r"\S+", line):
-        new = transpose_chord(match.group(), steps, flats=flats)
+        new, done = "", match.start()
+        for start, end in chords:
+            if match.start() <= start < match.end():  # the rest of the token (|, arrows) stays
+                new += line[done:start] + rename(line[start:end])
+                done = end
+        new += line[done : match.end()]
         if out and len(out) >= match.start():
             out += " "
         else:
             out += " " * (match.start() - len(out))
         out += new
     return out
+
+
+def transpose_line(line: str, steps: int, *, flats: bool = False) -> str:
+    """Transpose a chord line, columns kept; a line that is not one is returned unchanged."""
+    if not is_chord_line(line):
+        return line
+    return _rewrite_chords(line, lambda chord: transpose_chord(chord, steps, flats=flats))
+
+
+_H_NAMES = {"H": "B", "B": "Bb"}
+
+
+def _from_h(chord: str) -> str:
+    parsed = parse_chord(chord)
+    if parsed is None:
+        return chord
+    root, quality, bass = parsed
+    name = _H_NAMES.get(root, root) + quality
+    return name if bass is None else f"{name}/{_H_NAMES.get(bass, bass)}"
+
+
+def english_names(lines: list[str]) -> list[str]:
+    """Sheets in the German and Russian notation call B "H", and there a plain "B" is B flat."""
+    names = (parse_chord(line[a:b]) for line in lines for a, b in find_chords(line))
+    if not any(n and "H" in (n[0], n[2]) for n in names):
+        return lines
+    return [_rewrite_chords(line, _from_h) if is_chord_line(line) else line for line in lines]
 
 
 def _choose_flats(chord_lines: list[str], steps: int) -> bool:
@@ -79,11 +113,11 @@ def transpose_text(text: str, steps: int, spelling: Spelling = DEFAULT_SPELLING)
 
     `spelling` picks how black keys are written: "sharps" (A#), "flats" (Bb), or "auto"
     (by the key signature of the new key). Zero (or a whole octave) returns the text as it
-    is, spelling included.
+    is, spelling included, except that H becomes B.
     """
+    lines = english_names(text.split("\n"))
     if steps % 12 == 0:
-        return text
-    lines = text.split("\n")
+        return "\n".join(lines)
     chord_lines = [line for line in lines if is_chord_line(line)]
     flats = _choose_flats(chord_lines, steps) if spelling == "auto" else spelling == "flats"
     return "\n".join(

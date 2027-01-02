@@ -1,10 +1,11 @@
 """Finding a playable guitar fingering for a chord symbol (standard tuning, no capo).
 
-For chords the app does not have a diagram for, a search over the fretboard picks the most
-comfortable shape: the lowest sounded string carries the bass (the root, or the slash bass), the
-essential chord tones are all present, the fretted notes fit in four frets, at most four fingers
-are needed (a barre counts as one), and strings are only muted at the ends. Candidates are
-ranked by how many strings sound, how low on the neck they are, open strings, and finger count.
+The usual chords have the shapes everybody plays, listed in shapes.py. For the rest a search over
+the fretboard picks the most comfortable shape: the lowest sounded string carries the bass (the
+root, or the slash bass), the essential chord tones are all present, the fretted notes fit in four
+frets, at most four fingers are needed (a barre counts as one), and strings are only muted at the
+ends. Candidates are ranked by how many strings sound, how low on the neck they are, open strings,
+and finger count.
 """
 
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from functools import lru_cache
 
 from app.chords.notation import parse_chord
 from app.chords.pitch import NOTE_INDEX
+from app.chords.shapes import usual_shape
 from app.chords.voicing import intervals
 
 OPEN_STRINGS = (40, 45, 50, 55, 59, 64)  # E2 A2 D3 G3 B3 E4, low to high
@@ -173,6 +175,9 @@ def _search(tones: frozenset[int], required: frozenset[int], bass_pc: int) -> Fi
 @lru_cache(maxsize=4096)
 def find_fingering(root_pc: int, quality: str, bass_pc: int) -> Fingering | None:
     chord_intervals = intervals(quality)
+    usual = usual_shape(root_pc, chord_intervals, bass_pc)
+    if usual is not None:
+        return Fingering(usual, _barre(usual))
     tones = frozenset({(root_pc + i) % 12 for i in chord_intervals} | {bass_pc})
     fifth = (root_pc + 7) % 12
     # Most complete first (every tone), then without the fifth (the usual one to leave out), then

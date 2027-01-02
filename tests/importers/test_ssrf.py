@@ -93,3 +93,12 @@ class TestFetchPublicText:
         async with _client(transport) as client:
             with pytest.raises(FetchError, match="content type"):
                 await fetch_public_text(f"{PUBLIC}/file", client=client)
+
+
+async def test_unreachable_site_is_a_fetch_error():
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("no answer", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(refuse)) as client:
+        with pytest.raises(FetchError, match="did not answer"):
+            await fetch_public_text("http://93.184.216.34/", client=client)

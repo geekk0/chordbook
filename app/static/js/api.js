@@ -48,6 +48,9 @@ export const api = {
   deleteSong: (id) => call('DELETE', `/api/songs/${id}`),
   transpose: (text, steps, spelling) => call('POST', '/api/transpose', { text, steps, spelling }),
   importUrl: (url) => call('POST', '/api/import', { url }),
+  // Looks for a song on the chord sites; `everywhere` asks all of them, not just the first.
+  findSong: (title, artist, everywhere = false) =>
+    call('POST', '/api/import/search', { title, artist, everywhere }),
   importText: (text) => call('POST', '/api/import/text', { text }),
   // Batch import: classify links (and mark those already saved) without fetching anything.
   planLinks: (urls) => call('POST', '/api/import/plan', { urls }),

@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { h } from '../dom.js';
 
-// New song: import by link or paste -> preview -> edit -> save. Existing song: edit directly.
+// New song: find on the chord sites, import by link or paste -> preview -> edit -> save. Existing song: edit directly.
 export async function mount(root, { params, navigate }) {
   const editingId = params[0] ? Number(params[0]) : null;
   const state = { title: '', artist: '', content: '', capo: 0, sourceUrl: '' };
@@ -122,9 +122,95 @@ export async function mount(root, { params, navigate }) {
     'click',
     run(pasteButton, 'Working…', () => api.importText(paste.value)),
   );
+
+  // Search: title (and artist) -> a list from the chord sites -> the chosen one is imported by link.
+  const wantedTitle = h('input', { type: 'search', required: true, maxlength: '200', placeholder: 'Song title', 'aria-label': 'Song title to find' });
+  const wantedArtist = h('input', { type: 'search', maxlength: '200', placeholder: 'Artist (optional)', 'aria-label': 'Artist to find' });
+  const findButton = h('button', { class: 'primary', type: 'submit', text: 'Find chords' });
+  const found = h('ul', { class: 'songs found' });
+  const foundStatus = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const foundMore = h('div', { class: 'actions' });
+  let picking = false;
+  const pick = (song, note) => async () => {
+    if (picking) return; // one page at a time
+    picking = true;
+    try {
+      await run(note, 'Opening…', () => api.importUrl(song.url))();
+      if (error.textContent) error.textContent = `${song.site}: ${error.textContent}. Try another version.`;
+    } finally {
+      picking = false;
+    }
+  };
+  const find = async (everywhere) => {
+    const [name, by] = [wantedTitle.value.trim(), wantedArtist.value.trim()];
+    if (!name) return;
+    error.textContent = '';
+    found.replaceChildren();
+    foundMore.replaceChildren();
+    foundStatus.textContent = everywhere ? 'Asking every site…' : 'Searching…';
+    findButton.disabled = true;
+    try {
+      const { songs, failed, complete } = await api.findSong(name, by, everywhere);
+      found.replaceChildren(
+        ...songs.map((song) => {
+          const votes = song.votes ? ` · ★ ${song.rating} (${song.votes})` : '';
+          const note = h('span', { class: 'artist', text: `${song.site}${votes}` });
+          const row = h(
+            'button',
+            { type: 'button', class: 'row' },
+            h('span', { class: 'title', text: song.artist ? `${song.title} — ${song.artist}` : song.title }),
+            note,
+          );
+          row.addEventListener('click', pick(song, note));
+          return h('li', {}, row);
+        }),
+      );
+      const silent = failed.length ? ` No answer from ${failed.join(', ')}.` : '';
+      foundStatus.textContent = (songs.length ? 'Choose a version to preview.' : 'Nothing found.') + silent;
+      if (!complete) {
+        foundMore.append(h('button', { type: 'button', text: 'Search other sites too', onclick: () => find(true) }));
+      }
+      if (complete) {
+        // These do not answer the app, only a browser: find the song there and paste its link below.
+        const words = `${name} ${by}`.trim();
+        for (const [text, address] of [
+          ['Open mychords ↗', `https://mychords.net/ru/search?q=${encodeURIComponent(words)}`],
+          ['Open Google ↗', `https://www.google.com/search?q=${encodeURIComponent(`${words} chords`)}`],
+        ]) {
+          foundMore.append(h('a', { class: 'button', href: address, target: '_blank', rel: 'noopener noreferrer', text }));
+        }
+        foundMore.append(h('p', { class: 'muted', text: 'Found it there? Paste its link below.' }));
+      }
+    } catch (e) {
+      foundStatus.textContent = '';
+      if (e.status === 401) throw e;
+      error.textContent = e.message;
+    } finally {
+      findButton.disabled = false;
+    }
+  };
+  const findForm = h(
+    'form',
+    {
+      class: 'find',
+      onsubmit: (event) => {
+        event.preventDefault();
+        return find(false);
+      },
+    },
+    wantedTitle,
+    wantedArtist,
+    findButton,
+  );
+
   const source = h(
     'section',
     { class: 'card' },
+    findForm,
+    foundStatus,
+    found,
+    foundMore,
+    h('p', { class: 'muted', text: 'or' }),
     url,
     importButton,
     h('p', { class: 'muted', text: 'or' }),
@@ -150,5 +236,5 @@ export async function mount(root, { params, navigate }) {
   );
   form.hidden = true;
   if (editingId) fill();
-  else url.focus();
+  else wantedTitle.focus();
 }

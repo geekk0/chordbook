@@ -14,7 +14,8 @@ device, transpose it, auto-scroll while playing.
 
 ## What works today
 
-- **Transposition** of plain-text chord sheets (chords above lyrics): slash chords,
+- **Transposition** of plain-text chord sheets (chords above lyrics): strumming lines
+  (`| F#m↓↑ | * |`), H for B in Russian and German sheets, slash chords,
   extended chords, columns kept aligned. Black keys are written as sharps by default, like
   Ultimate Guitar does (checked on real pages); `spelling` can also be `flats`, or `auto`, which
   follows the key signature of the new key (estimated from the chords: C - 2 in a G major song is
@@ -27,9 +28,18 @@ device, transpose it, auto-scroll while playing.
   `/api/songs` (list returns summaries without text; `PATCH` changes only sent fields).
 - **Auth** (single user): `Authorization: Bearer <API_TOKEN>`, constant-time comparison,
   fails closed when `API_TOKEN` is unset. `/health` and `/api/transpose` stay public.
+- **Search by title and artist** (`POST /api/import/search`, the "New song" screen): Ultimate Guitar
+  first; chordie and guitartabs when it has nothing or the user asks for more. mychords and Google
+  open in a new tab: they do not serve search results to the app, but a song link can be imported.
+  Results are checked against the request, the chosen one opens in the usual preview. A site that is
+  down or has changed its page is reported and skipped.
 - **Import by link** (`POST /api/import`, returns a preview, saves nothing): Ultimate Guitar
   importer (`[ch]` markup → plain text, columns kept). Pages are fetched with a Chrome TLS
   fingerprint (curl_cffi) under the same SSRF rules, paced at one request per 2 s.
+- **Known sites** (`app/importers/sites.py`): mychords.net, chordie.com, cifraclub.com and
+  guitartabs.cc need a little help with their markup, titles or chord names; adding a site is a few
+  lines there. 5lad.net and amdm.ru are read by the generic importer as they are.
+  cifraclub.com may refuse the app (403); then paste the text.
 - **Generic importer** for any other site: no per-site selectors, the page is flattened into
   text blocks and the one with the most chord-only lines wins. Fallback: `POST /api/import/text`
   takes a pasted sheet and returns the same preview.
@@ -39,7 +49,8 @@ device, transpose it, auto-scroll while playing.
   song; a song without a speed of its own starts at the speed last played, tap to pause, screen wake lock); import by link / pasted text with an editable preview.
   Strict CSP (no inline script/style) and song text is only ever inserted via `textContent`.
 - **Chord diagrams and sound**: point at a chord to see how to play it, click it to hear it
-  (like Ultimate Guitar). The fingering is searched on the fretboard for any chord, including
+  (like Ultimate Guitar). The usual chords have the shapes everybody plays
+  (`app/chords/shapes.py`); for any other, the fingering is searched on the fretboard, including
   transposed and slash chords (`app/chords/fingering.py`: bass on the lowest string, essential
   tones present, four-fret span, at most four fingers, barres detected); the notes it sounds are
   played from recorded acoustic guitar notes (E2-G5, `app/static/samples/steel`, ~0.7 MB, cached

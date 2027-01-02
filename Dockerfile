@@ -12,7 +12,9 @@ COPY app ./app
 COPY alembic.ini ./
 COPY migrations ./migrations
 
-RUN useradd --create-home appuser
+# The sources keep the permissions they had on the host, where others may not be able to read them.
+RUN useradd --create-home appuser \
+  && chmod -R a+rX pyproject.toml uv.lock alembic.ini app migrations
 USER appuser
 
 EXPOSE 8000
